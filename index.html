@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Спаси релиз</title>
+<style>
+:root{color-scheme:dark;--navy:#14214a;--deep:#0c1634;--cyan:#8fe9ff;--gold:#ffcf5c;--mint:#5dffb0;--muted:#a9c5e7}
+*{box-sizing:border-box;margin:0}
+body{background:var(--navy);color:#eef7ff;font:16px/1.45 "Trebuchet MS",system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:12px 12px 170px}
+h1{font-size:clamp(28px,6vw,48px);color:var(--cyan);width:100%;max-width:600px}
+#title{display:block;width:100%;height:auto;border:0;background:none}
+#hud{width:100%;max-width:960px;display:none;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;color:#e5f3ff;font-size:14px}
+body.in-game #hud{display:flex}
+#coinsHud{color:var(--gold);font-weight:700}
+#bar{display:none;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:8px}
+body.in-game #bar{display:flex}
+button{font:700 15px Comfortaa,"Trebuchet MS",sans-serif;padding:11px 16px;border:1px solid #ffffff24;border-radius:10px;background:var(--gold);color:var(--navy);cursor:pointer;transition:transform .2s ease,filter .2s,background .2s,opacity .2s}
+button:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:disabled{opacity:.42;cursor:default}
+button.secondary{background:#263e76;color:#eaf7ff;border-color:#587bb8}
+button.ghost{background:#142650;color:#d9ecff;border-color:#4d6799}
+button.small{font-size:12px;padding:8px 10px}
+#bar button{font-size:14px;padding:8px 13px}
+#wrap{position:relative;width:100%;max-width:960px;height:min(70vh,640px);min-height:380px}
+#c{width:100%;height:100%;display:block;background:var(--deep);border:2px solid var(--cyan);border-radius:12px;touch-action:none}
+#screen{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;text-align:center;padding:20px;background:#0c1634f2;border:1px solid #8fe9ff66;border-radius:12px;overflow:auto;animation:fadeIn .35s ease-out}
+#screen[hidden]{display:none}
+.view{width:100%;max-width:880px;display:flex;flex-direction:column;align-items:center;gap:14px;margin:auto}
+.view[hidden]{display:none}
+.view{animation:rise .4s cubic-bezier(.2,.7,.2,1)}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@media(prefers-reduced-motion:reduce){#screen,.view{animation:none}}
+.view h2{color:var(--cyan);font-size:clamp(22px,4vw,32px)}
+p{max-width:58ch;color:#d7eaff}
+.home-layout{width:100%;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(230px,.85fr);align-items:center;gap:12px}
+.hero-art{width:100%;height:auto;max-height:340px;display:block;border-radius:16px;background:radial-gradient(ellipse at 50% 70%,#254879 0%,#142650 58%,#101d40 100%);border:1px solid #8fe9ff33}
+.menu-panel{display:flex;flex-direction:column;align-items:stretch;gap:12px;text-align:left;padding:16px;border:1px solid #8fe9ff55;border-radius:16px;background:#142650cc}
+.balance-card{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 14px;border-radius:12px;background:#0b1736;border:1px solid #ffcf5c55}
+.balance-card span{color:var(--muted);font-size:13px}
+.balance-card strong{color:var(--gold);font-size:22px;white-space:nowrap}
+.menu-panel .hint{font-size:12px;color:#a9c5e7;text-align:center}
+.mission-options{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:6px 0}
+label{display:flex;align-items:center;gap:8px;color:#e7f4ff}
+select{font:inherit;color:#eef7ff;background:#172b59;border:1px solid #5975a9;border-radius:8px;padding:7px}
+#msg{max-width:62ch;line-height:1.55}
+#shopView{max-width:900px;align-items:stretch}
+.shop-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%}
+.shop-top p{font-size:13px;color:var(--muted);text-align:left}
+#shopBalance{color:var(--gold);font-weight:700;font-size:18px;white-space:nowrap}
+.shop-tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;width:100%}
+.shop-tabs button{background:#182c59;color:#dbeeff;border-color:#49699f}
+.shop-tabs button.active{background:var(--gold);color:#14214a;border-color:var(--gold)}
+#shopItems{width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;text-align:center}
+.item-card{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:7px;padding:12px 8px;border-radius:13px;border:1px solid #385785;background:linear-gradient(155deg,#1d376b,#102044);}
+.item-card.owned{border-color:#5dffb088}
+.item-card.equipped{border-color:var(--gold);box-shadow:0 0 0 1px #ffcf5c44 inset}
+.item-art{height:68px;width:76px;display:grid;place-items:center;border-radius:12px;background:radial-gradient(circle at 50% 30%,#1d376b,#0c1837 75%);border:1px solid #49699f55;padding:5px}.item-art svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 3px #0007)}
+.item-card b{font-size:12px;line-height:1.3;min-height:30px;display:flex;align-items:center;justify-content:center}
+.item-price{font-size:11px;color:var(--gold)}
+.item-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;width:100%}
+.item-actions button{font-size:10px;padding:7px 8px;flex:1 1 60px}
+.item-actions .wear{background:#5dffb0;color:#0c2840}
+.item-actions .remove{background:#354a75;color:#eef7ff}
+#shopMessage{min-height:20px;color:#bcecff;font-size:13px;text-align:center}
+#bg{position:fixed;inset:0;width:100%;height:100%;border:0;border-radius:0;background:none;pointer-events:none;z-index:-1}
+body,button,select{font-family:system-ui,"Trebuchet MS",sans-serif}
+/* На узком окне освобождаем место внизу для программиста на крыше */
+@media(max-width:1259px){
+ body.in-game h1{display:none}
+ body.in-game #wrap{height:calc(100vh - 340px);min-height:300px}
+}
+@media(max-width:680px){
+ body{padding-bottom:100px}
+ #wrap{height:68vh;min-height:350px}
+ body.in-game #wrap{height:calc(100vh - 440px);min-height:260px}
+ .home-layout{grid-template-columns:1fr;gap:10px}
+ .hero-art{max-height:220px;width:min(100%,440px);margin:auto}
+ .menu-panel{padding:12px;gap:9px}
+ #shopItems{grid-template-columns:repeat(2,minmax(0,1fr));}
+ #hud{font-size:12px}
+}
+@media(min-width:681px) and (max-width:850px){#shopItems{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<h1><canvas id="title" width="600" height="130" aria-label="Спаси релиз"></canvas></h1>
+<div id="hud" aria-live="polite">
+  <span id="files">Выберите миссию</span>
+  <span id="ice"></span>
+  <span id="time"></span>
+  <span id="coinsHud">🪙 100</span>
+</div>
+<div id="bar">
+  <button id="heat">🔥 Обогрев (1)</button>
+  <button id="wall">🛡 Файрвол (2)</button>
+  <button id="pause">⏸ Пауза (P)</button>
+  <button id="quit">✖ Завершить миссию</button>
+  <button id="mute">🔊 Звук</button>
+</div>
+<div id="wrap">
+  <canvas id="c" aria-label="Игровое поле"></canvas>
+  <div id="screen">
+    <section id="homeView" class="view">
+      <h2>Главное меню</h2>
+      <p>Спаси релиз, зарабатывай монеты и собери стиль программиста!</p>
+      <div class="home-layout">
+        <canvas id="homeAvatar" class="hero-art" width="520" height="360" aria-label="Программист работает за ноутбуком"></canvas>
+        <div class="menu-panel">
+          <div class="balance-card"><span>Твой баланс</span><strong id="homeCoins">🪙 100</strong></div>
+          <button id="playBtn">🎮 Выбрать миссию</button>
+          <button id="openShop" class="secondary">🛍 Открыть магазин</button>
+          <p class="hint">Выполняй миссии, получай монеты и покупай новые образы. Экипировка сохраняется автоматически.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="missionView" class="view" hidden>
+      <h2>Выбор миссии</h2>
+      <p id="msg">31 декабря, сервер замерзает. Собирайте золотые фрагменты коммита, нажимайте на красных жуков-багов и не дайте серверу покрыться льдом.</p>
+      <div class="mission-options">
+        <label>Миссия:
+          <select id="mission"></select>
+        </label>
+        <label>Время:
+          <select id="duration"><option value="0" selected>Стандартное</option><option value="30">30 с</option><option value="60">1 минута</option><option value="90">1,5 минуты</option><option value="120">2 минуты</option><option value="180">3 минуты</option><option value="300">5 минут</option></select>
+        </label>
+        <label>Сложность:
+          <select id="level"><option value="0.75">Оттепель</option><option value="1" selected>Зима</option><option value="1.35">Буран</option></select>
+        </label>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+        <button id="start">Начать деплой</button>
+        <button id="missionBack" class="secondary">← В главное меню</button>
+      </div>
+    </section>
+
+    <section id="shopView" class="view" hidden>
+      <div class="shop-top">
+        <div style="text-align:left"><h2>Магазин программиста</h2><p>Покупай вещи, а затем нажимай «Одеть» или «Снять».</p></div>
+        <div id="shopBalance">🪙 100</div>
+      </div>
+      <div class="shop-tabs" role="group" aria-label="Категории одежды">
+        <button class="active" data-category="shoes">👟 Обувь</button>
+        <button data-category="pants">👖 Штаны</button>
+        <button data-category="top">🧥 Кофты</button>
+        <button data-category="headwear">🎩 Головные уборы</button>
+      </div>
+      <div id="shopItems" aria-live="polite"></div>
+      <p id="shopMessage" aria-live="polite"></p>
+      <div><button id="shopBack" class="secondary">← В главное меню</button></div>
+    </section>
+  </div>
+</div>
+<script src="decor.js"></script>
+<script src="avatar.js"></script>
+<script src="shop.js"></script>
+<script src="fireworks.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
