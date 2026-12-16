@@ -65,6 +65,34 @@ select{font:inherit;color:#eef7ff;background:#172b59;border:1px solid #5975a9;bo
 .item-actions .wear{background:#5dffb0;color:#0c2840}
 .item-actions .remove{background:#354a75;color:#eef7ff}
 #shopMessage{min-height:20px;color:#bcecff;font-size:13px;text-align:center}
+
+/* Магазин: отдельная прокрутка, чтобы на телефонах были доступны все товары и вкладки */
+#screen:has(#shopView:not([hidden])){
+  justify-content:flex-start;
+  align-items:stretch;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+}
+#shopView{
+  flex:0 0 auto;
+  margin:0 auto;
+  padding-bottom:8px;
+}
+.shop-tabs{
+  position:sticky;
+  top:-12px;
+  z-index:6;
+  padding:8px 0;
+  background:#0c1634;
+}
+.shop-tabs button{
+  min-height:42px;
+  touch-action:manipulation;
+}
+#shopItems{padding-bottom:4px}
 #bg{position:fixed;inset:0;width:100%;height:100%;border:0;border-radius:0;background:none;pointer-events:none;z-index:-1}
 body,button,select{font-family:system-ui,"Trebuchet MS",sans-serif}
 /* На узком окне освобождаем место внизу для программиста на крыше */
