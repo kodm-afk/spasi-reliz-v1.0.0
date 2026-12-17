@@ -26,9 +26,9 @@ button.small{font-size:12px;padding:8px 10px}
 #pulse{background:#a78bfa;color:#17143b;border-color:#d8c8ff}
 #wrap{position:relative;width:100%;max-width:960px;height:min(70vh,640px);min-height:380px}
 #c{width:100%;height:100%;display:block;background:linear-gradient(145deg,#172b55,#09152f 65%,#203b68);border:2px solid var(--cyan);border-radius:12px;touch-action:none}
-#screen{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;text-align:center;padding:20px;background:#0c1634f2;border:1px solid #8fe9ff66;border-radius:12px;overflow:auto;animation:fadeIn .35s ease-out}
+#screen{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:16px;text-align:center;padding:clamp(12px,3vw,20px);background:#0c1634f2;border:1px solid #8fe9ff66;border-radius:12px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;animation:fadeIn .35s ease-out}
 #screen[hidden]{display:none}
-.view{width:100%;max-width:880px;display:flex;flex-direction:column;align-items:center;gap:14px;margin:auto}
+.view{width:100%;max-width:880px;display:flex;flex-direction:column;align-items:center;gap:14px;margin:0 auto;flex:0 0 auto}
 .view[hidden]{display:none}
 .view{animation:rise .4s cubic-bezier(.2,.7,.2,1)}
 @keyframes fadeIn{from{opacity:0}}
@@ -77,37 +77,37 @@ select{font:inherit;color:#eef7ff;background:#172b59;border:1px solid #5975a9;bo
 #shopMessage{min-height:20px;color:#bcecff;font-size:13px;text-align:center}
 
 /* Магазин: отдельная прокрутка, чтобы на телефонах были доступны все товары и вкладки */
+/* Магазин прокручивается целиком: на телефонах не обрезаются карточки,
+   а прокрутка не застревает во вложенном маленьком блоке. */
 #screen:has(#shopView:not([hidden])){
   justify-content:flex-start;
   align-items:stretch;
-  overflow:hidden;
-  overscroll-behavior:contain;
+  overflow-x:hidden;
+  overflow-y:auto;
+  padding-bottom:16px;
 }
 #shopView{
-  flex:1 1 auto;
-  min-height:0;
-  max-height:100%;
+  flex:0 0 auto;
+  min-height:auto;
+  max-height:none;
+  height:auto;
   margin:0 auto;
-  padding-bottom:4px;
-  overflow:hidden;
+  padding-bottom:8px;
+  overflow:visible;
   animation:none;
 }
 .shop-top,.shop-tabs{flex:0 0 auto}
 .shop-tabs{z-index:2;padding:4px 0;background:#0c1634}
 .shop-tabs button{min-height:42px;touch-action:manipulation;transition:background-color .12s ease,opacity .12s ease}
 #shopItems{
-  flex:1 1 auto;
+  flex:0 0 auto;
   min-height:0;
-  overflow-y:auto;
-  overflow-x:hidden;
+  overflow:visible;
   padding:2px 3px 10px;
-  overscroll-behavior:contain;
-  -webkit-overflow-scrolling:touch;
   touch-action:pan-y;
-  scrollbar-gutter:stable;
-  contain:strict;
+  contain:none;
 }
-.item-card{contain:layout paint;content-visibility:auto;contain-intrinsic-size:180px 190px}
+.item-card{contain:layout paint}
 
 .item-card.equipped{box-shadow:inset 0 0 0 1px #ffcf5c44}
 #bg{position:fixed;inset:0;width:100%;height:100%;border:0;border-radius:0;background:none;pointer-events:none;z-index:-1}
