@@ -7,8 +7,10 @@ const MISSIONS = [
   {name: 'Ночное дежурство', text: (g, t) => `Продержитесь ${t} с и не дайте серверу замёрзнуть.`, time: 90, goal: 90, type: 'survive', mix: [0.8, 0.85, 0.93]},
   {name: 'Баг-снеговик', text: (g, t) => `Победите босса за ${t} с. Попаданий нужно: ${g}.`, time: 90, goal: 25, type: 'boss', mix: [0.5, 0.75, 0.9]},
   {name: 'Премия за код', text: (g, t) => `Наберите очки: ${g} за ${t} с. Берегите комбо!`, time: 90, goal: 1500, type: 'score', mix: [0.45, 0.88, 0.94]},
+  {name: 'Секретный протокол', text: (g, t) => `Найдите редкие золотые артефакты: ${g} за ${t} с.`, time: 100, goal: 10, type: 'shards', mix: [0.42, 0.76, 0.9]},
+  {name: 'Продержись как можно дольше', text: () => 'Бесконечная смена: собирай патчи, лови багов и не дай обледенению заполнить шкалу. С каждой минутой темп растёт.', time: 999999, goal: 0, type: 'endurance', mix: [0.62, 0.82, 0.94]},
 ];
-let M = MISSIONS[0], LIMIT = M.time, kills = 0, missionIndex = 0;
+let M = MISSIONS[0], LIMIT = M.time, kills = 0, shards = 0, missionIndex = 0;
 // Миссия с учётом выбранной длительности: цель меняется пропорционально времени (у босса — нет).
 function pickMission() {
   missionIndex = +$('mission').value || 0;
@@ -21,8 +23,8 @@ function pickMission() {
 // Для стандартного времени ключ рекорда прежний, старые рекорды сохраняются.
 const bestKey = () => 'best' + missionIndex + (M.time === MISSIONS[missionIndex].time ? '' : '_' + M.time);
 let W, H, items = [], ice = 0, got = 0, left = LIMIT, running = false, spawn = 0, last = 0;
-let loopRaf = null, hudTimer = 0, missionClock = 0;
-let combo = 0, slow = 0, boss = null, bossDone = false, score = 0, audio;
+let loopRaf = null, hudTimer = 0, missionClock = 0, petCooldown = 0;
+let combo = 0, bestCombo = 0, slow = 0, boss = null, bossDone = false, score = 0, audio;
 const best = () => { try { return +localStorage.getItem(bestKey()) || 0; } catch { return 0; } };
 // колокольчик: чистый тон с обертоном и долгим затуханием
 function bell(freq, delay = 0) {
@@ -68,26 +70,28 @@ function playWidth() {
 }
 
 function progress() {
+  if (M.type === 'endurance') return `выживание ${Math.floor(missionClock)} с`;
   if (M.type === 'files') return `коммит ${got}/${M.goal}`;
   if (M.type === 'kills') return `баги ${kills}/${M.goal}`;
   if (M.type === 'survive') return `${Math.floor(LIMIT - left)}/${M.goal} с`;
   if (M.type === 'boss') return `удары по боссу ${boss ? M.goal - boss.hp : bossDone && score >= 500 ? M.goal : 0}/${M.goal}`;
+  if (M.type === 'shards') return `артефакты ${shards}/${M.goal}`;
   return `очки ${score}/${M.goal}`;
 }
 function check() {
   if ((M.type === 'files' && got >= M.goal) || (M.type === 'kills' && kills >= M.goal) ||
-      (M.type === 'score' && score >= M.goal)) end(true);
+      (M.type === 'score' && score >= M.goal) || (M.type === 'shards' && shards >= M.goal)) end(true);
 }
 
 function hud() {
-  $('files').textContent = `${progress()}, очки: ${score}, комбо ×${mult()}`;
+  $('files').textContent = `${progress()}, очки: ${score}, комбо ×${mult()} (лучшее ${bestCombo})`;
   $('ice').textContent = `Обледенение: ${ice}%`;
-  $('time').textContent = `До полуночи: ${Math.ceil(left)} с`;
+  $('time').textContent = M.type === 'endurance' ? `Смена: ${Math.floor(missionClock)} с` : `До полуночи: ${Math.ceil(left)} с`;
 }
 
 const mult = () => 1 + Math.min(4, Math.floor(combo / 5));
 
-let fx = [], codeBursts = [], paused = false, level = 1, wall = 0, cd = {heat: 0, wall: 0};
+let fx = [], codeBursts = [], paused = false, level = 1, wall = 0, pulseGlow = 0, cd = {heat: 0, wall: 0, pulse: 0};
 function burst(x, y, color, text) {
   for (let i = 0; i < 10; i++) fx.push({x, y, color, vx: Math.random() * 200 - 100, vy: Math.random() * 200 - 100, t: 0.5});
   if (text) fx.push({x, y, color: '#fff', text, vx: 0, vy: -50, t: 0.8});
@@ -95,11 +99,19 @@ function burst(x, y, color, text) {
 function ability(name) {
   if (!running || paused || cd[name] > 0) return;
   if (name === 'heat') { ice = Math.max(0, ice - 30); cd.heat = 25; }
-  else { wall = 6; cd.wall = 30; }
+  else if (name === 'wall') { wall = 6; cd.wall = 30; }
+  else {
+    pulseGlow = 1.1; cd.pulse = 35;
+    const removed = items.filter(o => o.type === 'bug').length;
+    items = items.filter(o => o.type !== 'bug');
+    kills += removed;
+    ice = Math.max(0, ice - 12); combo += Math.min(removed, 5);
+    burst(W / 2, H * .55, '#c9b6ff', `ИМПУЛЬС −${removed} багов`);
+  }
   bell(784); hud();
 }
 function togglePause() {
-  if (!running) return;
+  if (!running || picking) return;
   paused = !paused;
   $('pause').textContent = paused ? '▶ Продолжить (P)' : '⏸ Пауза (P)';
   if (paused && loopRaf !== null) { cancelAnimationFrame(loopRaf); loopRaf = null; }
@@ -107,10 +119,12 @@ function togglePause() {
 }
 $('heat').onclick = () => ability('heat');
 $('wall').onclick = () => ability('wall');
+$('pulse').onclick = () => ability('pulse');
 $('pause').onclick = togglePause;
 addEventListener('keydown', e => {
   if (e.key === '1') ability('heat');
   if (e.key === '2') ability('wall');
+  if (e.key === '3') ability('pulse');
   if (e.code === 'KeyP') togglePause();
 });
 
@@ -118,15 +132,19 @@ function add() {
   const n = Math.random();
   let type = n < M.mix[0] ? 'bug' : n < M.mix[1] ? 'file' : n < M.mix[2] ? 'patch' : 'coffee';
   if (Math.random() < 0.04) type = 'gift';
+  if (Math.random() < 0.075) type = 'shard';
+  else if (Math.random() < 0.045) type = 'battery';
   const fieldW = playWidth();
   items.push({type, x: 28 + Math.random() * Math.max(48, fieldW - 56), y: -30,
     v: H / 6 + Math.random() * H / 12 + (LIMIT - left) * 0.7});
+  if (ev === 'rain') items[items.length - 1].type = 'bug';
 }
 
 function end(win) {
   if (!running) return;
   running = false;
   paused = false;
+  ev = null;
   if (loopRaf !== null) cancelAnimationFrame(loopRaf);
   loopRaf = null;
   document.body.classList.remove('in-game');
@@ -137,16 +155,18 @@ function end(win) {
   }
   // В коротких раундах награда меньше, чтобы монеты нельзя было быстро накрутить.
   const share = Math.min(1, M.time / MISSIONS[missionIndex].time);
-  const earned = win ? Math.round(share * Math.max(30, 25 + Math.floor(score / 30) + Math.floor(Math.max(0, left) * 0.5))) : 0;
-  if (win && window.GameShop) window.GameShop.award(earned);
+  const earned = (win || M.type === 'endurance') ? Math.round(share * Math.max(15, 25 + Math.floor(score / 30) + Math.floor((M.type === 'endurance' ? missionClock : Math.max(0, left)) * 0.5))) : 0;
+  if (earned && window.GameShop) window.GameShop.award(earned);
   $('msg').textContent = win
     ? `Миссия «${M.name}» выполнена! Отличная работа!`
     : ice >= 100 ? `Сервер превратился в сугроб. Прогресс: ${progress()}.`
     : `Время вышло. Прогресс: ${progress()}.`;
-  const record = Math.max(score, best());
+  const resultValue = M.type === 'endurance' ? Math.floor(missionClock) : score;
+  const record = Math.max(resultValue, best());
   try { localStorage.setItem(bestKey(), record); } catch {}
-  $('msg').textContent += ` Очки: ${score}. Рекорд: ${record}.`;
-  if (win) $('msg').textContent += ` Награда: +${earned} монет.`;
+  window.renderRecords?.();
+  $('msg').textContent += M.type === 'endurance' ? ` Время выживания: ${Math.floor(missionClock)} с. Рекорд: ${record} с.` : ` Очки: ${score}. Рекорд: ${record}.`;
+  if (earned) $('msg').textContent += ` Награда: +${earned} монет.`;
   hud();
   $('pause').textContent = '⏸ Пауза (P)';
   $('start').textContent = 'Сыграть ещё раз';
@@ -156,20 +176,25 @@ function end(win) {
 canvas.addEventListener('pointerdown', e => {
   if (!running || paused) return;
   const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  const i = items.findIndex(o => Math.hypot(o.x - x, o.y - y) < 34);
+  const i = items.findIndex(o => Math.hypot(o.x - x, o.y - y) < (perks.mouse ? 48 : 34));
   if (boss && Math.hypot(boss.x - x, boss.y - y) < 65) {
     codeBursts.push({age: 0, duration: 1.15, seed: Math.random()});
     burst(x, y, '#c9b6ff', '-1'); boss.hp--; crunch(); bell(392);
     if (!boss.hp) { boss = null; score += 500; ice = Math.max(0, ice - 30); if (M.type === 'boss') { hud(); end(true); return; } }
-  } else if (i < 0) { combo = 0; hud(); return; }
+  } else if (i < 0) { if (!perks.review) combo = 0; hud(); return; }
   else {
   const [o] = items.splice(i, 1);
-  combo++; score += 10 * mult(); burst(o.x, o.y, '#8fe9ff', '+' + 10 * mult());
+  combo++; bestCombo = Math.max(bestCombo, combo);
+  if (combo > 0 && combo % 10 === 0) { ice = Math.max(0, ice - 5); score += 50; burst(o.x, o.y, '#ffcf5c', 'СЕРИЯ ×10! +50'); }
+  const pts = 10 * mult() * (ev === 'friday' ? 2 : 1);
+  score += pts; burst(o.x, o.y, '#8fe9ff', '+' + pts);
   // При каждом пойманном объекте код визуально вылетает из ноутбука.
   codeBursts.push({age: 0, duration: 1.15, seed: Math.random()});
   if (codeBursts.length > 4) codeBursts.shift(); if (o.type === 'bug') crunch(); else { bell(1047); bell(1319, 0.09); }
   if (o.type === 'coffee') slow = 5;
   if (o.type === 'gift') gift();
+  if (o.type === 'shard') { shards++; score += 60; ice = Math.max(0, ice - 4); burst(o.x, o.y, '#ffe27a', 'АРТЕФАКТ +60'); }
+  if (o.type === 'battery') { cd.heat = Math.max(0, cd.heat - 12); cd.wall = Math.max(0, cd.wall - 12); cd.pulse = Math.max(0, cd.pulse - 12); burst(o.x, o.y, '#8fffd0', 'ЗАРЯД +12с'); }
   if (o.type === 'file') got++;
   if (o.type === 'bug') kills++;
   if (o.type === 'patch') ice = Math.max(0, ice - 25);
@@ -206,13 +231,14 @@ function drawBoss() {
 function gift() {
   const n = Math.floor(Math.random() * 3);
   if (n === 0) ice = Math.max(0, ice - 20);
-  else if (n === 1) cd = {heat: 0, wall: 0};
+  else if (n === 1) cd = {heat: 0, wall: 0, pulse: 0};
   else { kills += items.filter(o => o.type === 'bug').length; items = items.filter(o => o.type !== 'bug'); }
   burst(playWidth() / 2, H / 2, '#ffcf5c', ['Лёд −20%', 'Способности готовы!', 'Все баги уничтожены!'][n]);
 }
 $('quit').onclick = () => {
   if (!running) return;
-  running = paused = false; items = []; boss = null;
+  running = paused = picking = false; items = []; boss = null; ev = null;
+  $('perks').hidden = true;
   if (loopRaf !== null) cancelAnimationFrame(loopRaf);
   loopRaf = null;
   document.body.classList.remove('in-game');
@@ -244,11 +270,18 @@ function draw(dt) {
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const look = {bug: ['#ff6b7a', '🐞'], file: ['#ffcf5c', '{ }'], patch: ['#8fe9ff', '❄'], coffee: ['#d9a57b', '☕'], gift: ['#d6a2ff', '🎁']};
+  const look = {bug: ['#ff6b7a', '🐞'], file: ['#ffcf5c', '{ }'], patch: ['#8fe9ff', '❄'], coffee: ['#d9a57b', '☕'], gift: ['#d6a2ff', '🎁'], shard: ['#ffe27a', '◆'], battery: ['#75f0b5', '⚡']};
   if (boss) drawBoss();
+  drawExtras();
+  const pet = window.GameShop?.getPet();
+  if (pet) {
+    ctx.save(); ctx.textAlign = 'center'; ctx.font = '30px sans-serif';
+    ctx.fillStyle = '#07152d88'; ctx.beginPath(); ctx.ellipse(W - 48, H - 77, 29, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillText(pet.emoji, W - 48, H - 88); ctx.restore();
+  }
   for (const o of items) {
     const [color, icon] = look[o.type];
-    ctx.beginPath(); ctx.arc(o.x, o.y, 24, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(o.x, o.y, o.type === 'shard' ? 26 : 24, 0, Math.PI * 2);
     ctx.fillStyle = color; ctx.fill();
     ctx.fillStyle = '#14214a'; ctx.font = 'bold 22px monospace';
     ctx.fillText(icon, o.x, o.y);
@@ -263,10 +296,11 @@ function effects(dt) {
   }
   fx = fx.filter(p => p.t > 0);
   if (wall > 0) { ctx.fillStyle = '#5dffb0'; ctx.fillRect(0, H - 56, playWidth(), 6); }
+  if (pulseGlow > 0) { ctx.save(); ctx.globalAlpha = Math.min(1, pulseGlow); ctx.strokeStyle = '#c9b6ff'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(W/2,H*.55,(1.1-pulseGlow)*Math.max(W,H)*.8,0,Math.PI*2); ctx.stroke(); ctx.restore(); }
 }
 
 function updateAbilityButtons() {
-  for (const [name, label] of [['heat', '🔥 Обогрев (1)'], ['wall', '🛡 Файрвол (2)']]) {
+  for (const [name, label] of [['heat', '🔥 Обогрев (1)'], ['wall', '🛡 Файрвол (2)'], ['pulse', '⚡ Импульс (3)']]) {
     $(name).disabled = !running || cd[name] > 0;
     $(name).textContent = cd[name] > 0 ? `${label}: ${Math.ceil(cd[name])} с` : label;
   }
@@ -281,16 +315,36 @@ function loop(t) {
   for (const b of codeBursts) b.age += dt;
   codeBursts = codeBursts.filter(b => b.age < b.duration);
   wall = Math.max(0, wall - dt);
-  for (const n in cd) cd[n] = Math.max(0, cd[n] - dt);
-  left -= dt; spawn -= dt; slow = Math.max(0, slow - dt);
-  const k = slow ? 0.45 : 1;
+  for (const n in cd) cd[n] = Math.max(0, cd[n] - dt * (perks.ci ? 2 : 1));
+  pulseGlow = Math.max(0, pulseGlow - dt);
+  if (M.type !== 'endurance') left -= dt;
+  spawn -= dt; slow = Math.max(0, slow - dt);
+  const ramp = M.type === 'endurance' ? 1 + Math.min(1.8, missionClock / 95) : 1;
+  const k = (slow ? 0.45 : 1) * (ev === 'friday' ? 1.35 : 1) * ramp;
   if (!bossDone && (M.type === 'boss' || left < LIMIT / 2)) { bossDone = true; boss = {x: playWidth() / 2, y: -50, hp: M.type === 'boss' ? M.goal : 8}; }
   if (boss) {
     boss.y += H / 14 * k * dt;
     boss.x = playWidth() / 2 + Math.sin(left * 1.5) * playWidth() * 0.3;
     if (boss.y > H - 60) { boss = null; ice = Math.min(100, ice + 50); if (M.type === 'boss') bossDone = false; }
   }
-  if (spawn <= 0) { add(); spawn = 0.55 / level; }
+  if (spawn <= 0) { add(); spawn = (ev === 'rain' ? 0.3 : 0.55) / level / (M.type === 'endurance' ? ramp : 1); }
+  updateExtras(dt);
+  if (window.GameShop?.getPet()) {
+    petCooldown -= dt;
+    if (petCooldown <= 0) {
+      const pet = window.GameShop.getPet();
+      const target = items.find(o => o.type === 'bug' && o.y > H * 0.35);
+      if (target) {
+        items.splice(items.indexOf(target), 1); kills++;
+        if (pet.id === 'pet_penguin') ice = Math.max(0, ice - 3);
+        if (pet.id === 'pet_fox') score += 20;
+        burst(target.x, target.y, '#ffcf5c', `${pet.emoji} помог!`);
+        check();
+      }
+      petCooldown = pet.id === 'pet_drone' ? 3.8 : pet.id === 'pet_cat' ? 5.2 : 6.5;
+    }
+  }
+  if (!running) return; // кот мог добить последнего бага
   let leakingBugs = 0;
   const keptItems = [];
   for (const o of items) {
@@ -300,13 +354,14 @@ function loop(t) {
     if (o.y <= H - 44) keptItems.push(o);
   }
   items = keptItems;
-  if (leakingBugs) { ice = Math.min(100, ice + 12 * leakingBugs); combo = 0; }
+  if (leakingBugs) { ice = Math.min(100, ice + (perks.thermo ? 6 : 12) * leakingBugs); combo = 0; }
 
   hudTimer += dt;
   if (hudTimer >= .15) { hud(); updateAbilityButtons(); hudTimer = 0; }
-  if (ice >= 100 || left <= 0) { left = Math.max(0, left); end(M.type === 'survive' && ice < 100); }
+  if (ice >= 100 || (M.type !== 'endurance' && left <= 0)) { left = Math.max(0, left); end(M.type === 'survive' && ice < 100); }
   draw(dt);
   effects(dt);
+  if (running && offers.length && left <= offers[0]) { offers.shift(); showPerks(); }
   if (running && !paused && document.visibilityState !== 'hidden') loopRaf = requestAnimationFrame(loop);
 }
 
@@ -322,10 +377,11 @@ $('start').onclick = () => {
   if (!audio && AudioContextClass) { try { audio = new AudioContextClass(); } catch (error) { console.warn('Звук недоступен:', error); } }
   window.Fireworks?.stop();
   pickMission();
-  combo = slow = score = 0; boss = null; bossDone = false;
+  combo = bestCombo = slow = score = shards = 0; pulseGlow = 0; boss = null; bossDone = false;
   items = []; ice = got = spawn = 0; left = LIMIT; running = true; kills = 0;
-  level = +$('level').value; fx = []; wall = 0; cd = {heat: 0, wall: 0};
+  level = +$('level').value; fx = []; wall = 0; cd = {heat: 0, wall: 0, pulse: 0};
   hudTimer = 0; missionClock = 0; last = performance.now();
+  resetExtras(); petCooldown = 3;
   paused = false; $('pause').textContent = '⏸ Пауза (P)';
   document.body.classList.add('in-game');
   $('screen').hidden = true;
@@ -335,11 +391,26 @@ $('start').onclick = () => {
   scheduleGameLoop();
 };
 MISSIONS.forEach((m, i) => $('mission').add(new Option(`${i + 1}. ${m.name}`, i)));
+window.renderRecords = () => {
+  const rows = MISSIONS.map((m, i) => {
+    let value = 0;
+    try {
+      for (let n = 0; n < localStorage.length; n++) {
+        const key = localStorage.key(n);
+        if (key === `best${i}` || key?.startsWith(`best${i}_`)) value = Math.max(value, Number(localStorage.getItem(key)) || 0);
+      }
+    } catch {}
+    const unit = m.type === 'endurance' ? 'с' : 'очков';
+    return `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 4px;border-bottom:1px solid #ffffff20"><span>${i + 1}. ${m.name}</span><b style="color:#ffcf5c;white-space:nowrap">${value ? `${value} ${unit}` : '—'}</b></div>`;
+  }).join('');
+  const node = $('recordsList'); if (node) node.innerHTML = rows;
+};
 $('mission').onchange = $('duration').onchange = () => {
   pickMission();
+  $('duration').disabled = M.type === 'endurance';
   left = LIMIT;
-  got = kills = score = ice = 0; boss = null; bossDone = false;
-  $('msg').textContent = M.text(M.goal, M.time) + ' Баги 🐞 не должны долететь до сервера.';
+  got = kills = score = shards = ice = 0; boss = null; bossDone = false;
+  $('msg').textContent = M.text(M.goal, M.time) + (M.type === 'endurance' ? '' : ' Баги 🐞 не должны долететь до сервера.');
   hud();
 };
 addEventListener('resize', () => { resize(); if (running) { draw(0); } });

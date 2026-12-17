@@ -59,6 +59,9 @@
       pants: equipped.pants?.color || fallback.pants,
       shoes: equipped.shoes?.color || fallback.shoes
     };
+    const topStyle = equipped.top?.style || 'hoodie';
+    const pantsStyle = equipped.pants?.style || 'jeans';
+    const shoeStyle = equipped.shoes?.style || 'sneakers';
     const typing = Math.sin(t * 11) * 5;
     const bob = Math.sin(t * 2.2) * 2;
 
@@ -75,17 +78,45 @@
     rounded(ctx, 230, 265, 22, 57, 8, '#253b62'); rounded(ctx, 270, 265, 22, 57, 8, '#253b62');
     rounded(ctx, 206, 315, 110, 10, 5, '#526b92');
     // Штаны и обувь видны под столом.
-    rounded(ctx, 213, 229, 42, 75, 12, clothes.pants);
-    rounded(ctx, 266, 229, 42, 75, 12, clothes.pants);
-    rounded(ctx, 205, 292, 55, 24, 11, clothes.shoes);
-    rounded(ctx, 260, 292, 55, 24, 11, clothes.shoes);
-    ctx.fillStyle = '#ffffff88'; ctx.fillRect(214, 300, 25, 3); ctx.fillRect(269, 300, 25, 3);
+    rounded(ctx, 213, 229, 42, 75, pantsStyle === 'snow' ? 16 : 9, clothes.pants);
+    rounded(ctx, 266, 229, 42, 75, pantsStyle === 'snow' ? 16 : 9, clothes.pants);
+    ctx.save(); ctx.strokeStyle = '#ffffff77'; ctx.lineWidth = pantsStyle === 'camo' ? 5 : 2;
+    if (pantsStyle === 'camo') { ctx.beginPath(); ctx.moveTo(218,245); ctx.lineTo(247,260); ctx.moveTo(271,270); ctx.lineTo(300,282); ctx.stroke(); }
+    else if (pantsStyle === 'rainbow') { ['#ff6b7a','#ffcf5c','#5dffb0','#8fe9ff'].forEach((col,i)=>{ctx.strokeStyle=col;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(215,244+i*9);ctx.lineTo(251,244+i*9);ctx.moveTo(268,244+i*9);ctx.lineTo(304,244+i*9);ctx.stroke();}); }
+    else { ctx.beginPath(); ctx.moveTo(234,236); ctx.lineTo(234,294); ctx.moveTo(287,236); ctx.lineTo(287,294); ctx.stroke(); }
+    ctx.restore();
+    const shoeRound = shoeStyle === 'boots' || shoeStyle === 'snow' ? 5 : shoeStyle === 'slippers' ? 14 : 9;
+    rounded(ctx, 205, 292, 55, 24, shoeRound, clothes.shoes);
+    rounded(ctx, 260, 292, 55, 24, shoeRound, clothes.shoes);
+    ctx.fillStyle = '#ffffffaa';
+    if (shoeStyle === 'skates') { ctx.fillRect(207,315,51,3); ctx.fillRect(262,315,51,3); ctx.fillStyle='#dcecff'; ctx.fillRect(213,318,3,5); ctx.fillRect(247,318,3,5); ctx.fillRect(268,318,3,5); ctx.fillRect(302,318,3,5); }
+    else if (shoeStyle === 'boots' || shoeStyle === 'snow') { ctx.fillRect(212,300,38,4); ctx.fillRect(267,300,38,4); }
+    else { ctx.fillRect(214,300,25,3); ctx.fillRect(269,300,25,3); }
 
     // Корпус худи/кофты.
     ctx.save(); ctx.translate(0, bob);
     ctx.fillStyle = clothes.top; ctx.beginPath();
     ctx.moveTo(211, 132); ctx.quadraticCurveTo(260, 112, 309, 132); ctx.lineTo(328, 238); ctx.quadraticCurveTo(260, 258, 192, 238); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#ffffff22'; ctx.beginPath(); ctx.moveTo(224, 137); ctx.lineTo(260, 147); ctx.lineTo(296, 137); ctx.lineTo(288, 170); ctx.lineTo(232, 170); ctx.closePath(); ctx.fill();
+    // У каждой кофты собственная отделка: молния, вязка, эмблема или праздничный узор.
+    if (topStyle === 'jacket') {
+      ctx.strokeStyle = '#dcecff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(260, 143); ctx.lineTo(260, 239); ctx.stroke();
+      ctx.fillStyle = '#ffcf5c'; ctx.fillRect(256, 178, 8, 3); ctx.fillRect(256, 194, 8, 3);
+      ctx.strokeStyle = '#ffffff99'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(216, 177); ctx.lineTo(235, 190); ctx.moveTo(304, 177); ctx.lineTo(285, 190); ctx.stroke();
+    } else if (topStyle === 'sweater' || topStyle === 'santa') {
+      ctx.strokeStyle = topStyle === 'santa' ? '#fff1df' : '#ffffff99'; ctx.lineWidth = 4;
+      for (let yy = 202; yy <= 226; yy += 9) { ctx.beginPath(); ctx.moveTo(211, yy); ctx.lineTo(309, yy); ctx.stroke(); }
+      if (topStyle === 'santa') { ctx.fillStyle = '#fff1df'; ctx.fillRect(244, 157, 32, 7); ctx.fillRect(244, 167, 32, 7); }
+    } else if (topStyle === 'space') {
+      ctx.strokeStyle = '#c9d4ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(260, 208, 15, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#ffcf5c'; ctx.beginPath(); ctx.arc(260, 208, 5, 0, Math.PI * 2); ctx.fill();
+    } else if (topStyle === 'rainbow') {
+      const bands = ['#ff6b7a','#ffcf5c','#5dffb0','#8fe9ff','#a58bff'];
+      bands.forEach((color, i) => { ctx.fillStyle = color; ctx.fillRect(218, 198 + i * 6, 84, 4); });
+    } else {
+      ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(221, 226); ctx.lineTo(299, 226); ctx.stroke();
+      ctx.fillStyle = '#ffcf5c'; ctx.beginPath(); ctx.arc(260, 211, 7, 0, Math.PI * 2); ctx.fill();
+    }
     // Капюшон и шнурки.
     ctx.strokeStyle = '#eaf7ffbb'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(248, 157); ctx.lineTo(244, 194); ctx.moveTo(272, 157); ctx.lineTo(276, 194); ctx.stroke();
     ctx.fillStyle = '#ffcf5c'; ctx.beginPath(); ctx.arc(260, 183, 5, 0, 7); ctx.fill();
@@ -166,7 +197,8 @@
     ctx.fillStyle = '#644330'; ctx.fillRect(85, 264, 12, 55); ctx.fillRect(423, 264, 12, 55);
     // Крышка ноутбука с металлическим корпусом и скруглёнными углами.
     const laptop = ctx.createLinearGradient(204, 165, 316, 246);
-    laptop.addColorStop(0, '#9bb5d1'); laptop.addColorStop(.35, '#526d91'); laptop.addColorStop(1, '#263d61');
+    const laptopColor = equipped.laptop?.color;
+    laptop.addColorStop(0, laptopColor || '#9bb5d1'); laptop.addColorStop(.35, laptopColor || '#526d91'); laptop.addColorStop(1, '#263d61');
     ctx.fillStyle = laptop; ctx.beginPath(); ctx.moveTo(204, 244); ctx.lineTo(211, 174);
     ctx.quadraticCurveTo(260, 157, 309, 174); ctx.lineTo(316, 244); ctx.closePath(); ctx.fill();
     rounded(ctx, 211, 178, 98, 63, 7, '#101d34');
@@ -185,8 +217,47 @@
     // Основание ноутбука с тонким шарниром, клавишами и тачпадом.
     ctx.fillStyle = '#a9bfd8'; ctx.beginPath(); ctx.moveTo(211, 241); ctx.lineTo(309, 241); ctx.lineTo(328, 252); ctx.quadraticCurveTo(330, 255, 322, 256); ctx.lineTo(198, 256); ctx.quadraticCurveTo(192, 254, 197, 251); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#263d5e'; ctx.fillRect(218, 243, 84, 2);
-    ctx.fillStyle = '#314b70'; for (let r=0;r<2;r++) for(let c=0;c<10;c++) rounded(ctx, 218+c*8, 246+r*3, 6, 2, 1, '#314b70');
+    const keyColor = equipped.keyboard?.color || '#314b70'; ctx.fillStyle = keyColor; for (let r=0;r<2;r++) for(let c=0;c<10;c++) rounded(ctx, 218+c*8, 246+r*3, 6, 2, 1, keyColor);
     ctx.strokeStyle = '#d7e8f7'; ctx.lineWidth = 1; ctx.strokeRect(249, 252, 25, 2);
+
+    // Экипированная техника — отдельные предметы на рабочем месте героя.
+    // Они рисуются тем же аватаром и поэтому видны и в меню, и во время миссии.
+    if (equipped.monitor) {
+      const mc = equipped.monitor.color || '#5d9bd6';
+      rounded(ctx, 347, 157, 103, 66, 7, mc);
+      rounded(ctx, 353, 163, 91, 52, 3, '#101d34');
+      ctx.fillStyle = '#69e6b2'; ctx.font = 'bold 7px monospace';
+      ctx.fillText('BUILD: SUCCESS', 359, 176); ctx.fillText('> deploy --prod', 359, 188);
+      ctx.fillStyle = '#8fe9ff'; ctx.fillRect(359, 195, 55, 2);
+      rounded(ctx, 393, 222, 10, 15, 3, '#a9bfd8'); rounded(ctx, 377, 236, 42, 4, 2, '#c6d6e8');
+    }
+    if (equipped.desktop) {
+      const pc = equipped.desktop.color || '#536b91';
+      rounded(ctx, 92, 178, 48, 69, 7, pc);
+      rounded(ctx, 98, 185, 36, 54, 4, '#14243e');
+      ctx.strokeStyle = equipped.desktop.style === 'desktop_rgb' ? '#bd8cff' : '#8fe9ff';
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(116, 208, 11, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#5dffb0'; ctx.beginPath(); ctx.arc(128, 191, 2, 0, Math.PI * 2); ctx.fill();
+    }
+    if (equipped.phone) {
+      const pc = equipped.phone.color || '#5b9bd5';
+      ctx.save(); ctx.translate(0, 0); ctx.rotate(-.08);
+      rounded(ctx, 424, 230, 22, 38, 5, pc); rounded(ctx, 427, 234, 16, 29, 2, '#10243f');
+      ctx.fillStyle = '#8fe9ff'; ctx.fillRect(430, 239, 10, 2); ctx.restore();
+    }
+    if (equipped.mic) {
+      const mic = equipped.mic.color || '#b7c5d8';
+      ctx.strokeStyle = '#cbd9e9'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(172, 245); ctx.lineTo(172, 214); ctx.stroke();
+      rounded(ctx, 164, 194, 16, 25, 7, mic);
+      ctx.strokeStyle = equipped.mic.style === 'mic_rgb' ? '#bd8cff' : '#e5eef8'; ctx.lineWidth = 2;
+      for (let y=200;y<214;y+=5) { ctx.beginPath(); ctx.moveTo(167,y); ctx.lineTo(177,y); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(160,245); ctx.lineTo(184,245); ctx.stroke();
+    }
+    if (equipped.camera) {
+      rounded(ctx, 249, 31, 22, 10, 4, equipped.camera.color || '#526b88');
+      ctx.fillStyle = '#101d34'; ctx.beginPath(); ctx.arc(260, 36, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8fe9ff'; ctx.beginPath(); ctx.arc(266, 34, 1.5, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.fillStyle = '#e3edf8'; ctx.beginPath(); ctx.ellipse(342, 249, 7, 5, 0, 0, 7); ctx.fill();
     ctx.strokeStyle = '#b6d2ed'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(342, 247, 3, Math.PI, 0); ctx.stroke();
     // Парящая кружка кофе.
